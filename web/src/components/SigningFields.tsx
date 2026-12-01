@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Input, Radio } from 'antd'
+import { Alert, Button, Input, Radio, Typography } from 'antd'
 import { verifySigning } from '../api'
 import type { AppConfig } from '../types'
 import { BrowseInput } from './BrowseInput'
@@ -83,7 +83,7 @@ export function SigningFields({ value, onChange, required = false, hint }: {
 
 export function SigningVerification({ config }: { config: AppConfig }) {
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
+  const [result, setResult] = useState<Awaited<ReturnType<typeof verifySigning>> | null>(null)
   const generation = useRef(0)
   useEffect(() => {
     generation.current += 1
@@ -105,6 +105,11 @@ export function SigningVerification({ config }: { config: AppConfig }) {
     <Button htmlType="button" loading={busy} onClick={verify}>验证签名</Button>
     <div className="field-hint">检查文件、别名和两个密码是否匹配，无需先保存。JDK 使用当前应用的「路径配置」。</div>
     <div aria-live="polite" aria-atomic="true">{busy ? '正在验证签名…' : result &&
-      <Alert showIcon type={result.ok ? 'success' : 'error'} message={result.message} />}</div>
+      <Alert showIcon type={result.ok ? 'success' : 'error'} message={result.message} description={result.sha1 && <>
+        <div>签名证书 SHA-1</div>
+        <Typography.Text className="mono-input signing-path" copyable={{ tooltips: ['复制 SHA-1', 'SHA-1 已复制'] }}>
+          {result.sha1}
+        </Typography.Text>
+      </>} />}</div>
   </div>
 }

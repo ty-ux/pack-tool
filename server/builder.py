@@ -9,6 +9,7 @@ import uuid
 
 from . import config as config_mod
 from .adb import find_adb
+from .app_key import check_app_key
 from . import history as history_mod
 from . import packages as packages_mod
 from .local_tools import android_sdk_environment
@@ -116,6 +117,9 @@ class BuildManager:
                 if platform == "apk" and (error := signing_error(cfg)):
                     raise ValueError(error)
                 if platform == "apk":
+                    status, detail = check_app_key(cfg)
+                    if status == "error":
+                        raise ValueError(detail)
                     env = {**os.environ, **android_sdk_environment(cfg["paths"]), **signing_environment(cfg)}
                 if platform == "apk" and cfg["install"].get("enabled"):
                     adb_path = find_adb(str(cfg["paths"].get("adb") or "").strip())

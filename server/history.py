@@ -51,6 +51,8 @@ def init_db() -> None:
 # ---------------- 写入 ----------------
 def create_build(meta: dict, config_snapshot: dict) -> int:
     init_db()
+    config_snapshot = redact_config(config_snapshot)
+    (config_snapshot.get("android") or {}).pop("appKey", None)
     with _connect() as conn:
         cur = conn.execute(
             """
@@ -63,7 +65,7 @@ def create_build(meta: dict, config_snapshot: dict) -> int:
                 meta["web_type"],
                 meta["build_type"],
                 meta.get("target_desc", ""),
-                json.dumps(redact_config(config_snapshot), ensure_ascii=False),
+                json.dumps(config_snapshot, ensure_ascii=False),
             ),
         )
         return cur.lastrowid

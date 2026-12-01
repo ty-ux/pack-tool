@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, session, net } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, session, net, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
 const { mkdirSync, writeFileSync } = require('node:fs')
@@ -106,7 +106,12 @@ async function openWindow() {
     }
     callback({ requestHeaders: details.requestHeaders })
   })
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url === 'https://dev.dcloud.net.cn/') {
+      shell.openExternal(url).catch(() => startupLog.write('Unable to open DCloud Developer Center'))
+    }
+    return { action: 'deny' }
+  })
   contents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault()
   })

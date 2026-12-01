@@ -39,6 +39,7 @@ class SigningVerificationTest(unittest.TestCase):
                   "-storepass:env", "PACKTOOL_TEST_STORE"]
         subprocess.run([*common, "-exportcert", "-alias", "fixture", "-file", str(cert)],
                        env=cls.environment, capture_output=True, check=True, timeout=30)
+        cls.sha1 = hashlib.sha1(cert.read_bytes()).digest().hex(":").upper()
         subprocess.run([*common, "-importcert", "-noprompt", "-alias", "public-only", "-file", str(cert)],
                        env=cls.environment, capture_output=True, check=True, timeout=30)
 
@@ -65,6 +66,8 @@ class SigningVerificationTest(unittest.TestCase):
                     result = verify_signing(cfg)
                     self.assertEqual(result["ok"], field is None)
                     self.assertIn(expected, result["message"])
+                    if field is None and kind == "JKS":
+                        self.assertEqual(result["sha1"], self.sha1)
             self.assertEqual(hashlib.sha256(file.read_bytes()).digest(), before)
 
     def test_public_certificate_cannot_be_used_as_signing_key(self):
@@ -91,7 +94,7 @@ class SigningVerificationTest(unittest.TestCase):
     def test_passwords_only_pass_in_child_environment_and_raw_errors_are_hidden(self):
         cfg = self.config()
         before = os.environ.copy()
-        success = subprocess.CompletedProcess([], 0, b"PACKTOOL_SIGNING:ok\n", b"")
+        success = subprocess.CompletedProcess([], 0, f"PACKTOOL_SIGNING:ok:{self.sha1}\n".encode(), b"")
         with patch("server.signing_verify.subprocess.run", return_value=success) as run:
             self.assertTrue(verify_signing(cfg)["ok"])
             arguments, options = run.call_args

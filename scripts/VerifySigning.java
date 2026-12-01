@@ -2,9 +2,11 @@ import java.io.File;
 import java.io.IOException;
 import java.security.Key;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
+import java.util.StringJoiner;
 
 // No input values or exception messages are printed. The original keystore is only read.
 class VerifySigning {
@@ -26,7 +28,16 @@ class VerifySigning {
             }
             try {
                 Key key = store.getKey(args[1], keyPassword);
-                result = key instanceof PrivateKey ? "ok" : "private-key";
+                if (!(key instanceof PrivateKey)) {
+                    result = "private-key";
+                    return;
+                }
+                byte[] digest = MessageDigest.getInstance("SHA-1").digest(store.getCertificate(args[1]).getEncoded());
+                StringJoiner fingerprint = new StringJoiner(":");
+                for (byte part : digest) {
+                    fingerprint.add(String.format("%02X", part & 0xff));
+                }
+                result = "ok:" + fingerprint;
             } catch (UnrecoverableKeyException error) {
                 result = "key-password";
             }
