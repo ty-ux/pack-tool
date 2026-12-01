@@ -118,7 +118,7 @@ export const api = {
 export const saveConfig = (config: AppConfig) =>
   api.post<{ ok: boolean; config: AppConfig }>('/api/config', { config })
 export const verifySigning = (config: AppConfig) =>
-  api.post<{ ok: boolean; message: string }>('/api/signing/verify', { config })
+  api.post<{ ok: boolean; message: string; sha1?: string }>('/api/signing/verify', { config })
 export const importSigningKeys = () => api.post<{ ok: boolean; imported: number; keys: SigningKey[] }>('/api/signing-keys/import')
 export const getSigningKeys = () => api.get<{ ok: boolean; keys: SigningKey[] }>('/api/signing-keys')
 export const saveSigningKey = (name: string, signing: AppConfig['signing'], id = '') =>

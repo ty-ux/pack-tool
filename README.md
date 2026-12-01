@@ -164,10 +164,12 @@ React Native 使用 `android/` 下的 Gradle 构建。Release 由 React Native G
 
 ### Android 离线打包准备
 
-1. 按 [DCloud Android 离线开发文档](https://nativesupport.dcloud.net.cn/AppDocs/usesdk/android) 自行获取与 HBuilderX 匹配的离线 SDK，并配置 Android SDK、JDK 和 [DCloud AppKey](https://nativesupport.dcloud.net.cn/AppDocs/usesdk/appkey)。用 SDK 自带的 `HBuilder-Integrate-AS` 工程副本进行打包。
+1. 获取与 HBuilderX 匹配的离线 SDK，配置 Android SDK 和 JDK，并用 SDK 自带的 `HBuilder-Integrate-AS` 工程副本进行打包。 [DCloud Android 离线开发文档](https://nativesupport.dcloud.net.cn/AppDocs/usesdk/android)
 2. 在「路径配置」填写离线工程根目录，其中应有 `gradlew.bat` 和 `simpleDemo`。
 3. 在「依赖包」页查看来源和启用状态。内置依赖会自动从已配置离线 SDK 的 `simpleDemo/libs` 恢复，无需重复手动复制；SDK 未提供的模块需从匹配该 SDK 的授权来源补齐。额外插件可在界面上传。对照离线工程的实际依赖选择勾选项，再执行同步。
-4. 在「打包构建」运行构建前检查，然后先试打 Debug APK。
+4. 在「应用信息 → Android 离线 AppKey」复制 AppID 和包名，再在「Android 签名」点击「验证签名」复制证书 SHA-1。沿用工程签名时，从 Gradle 的 `signingReport` 获取对应构建类型的 SHA-1。
+5. 打开 DCloud 开发者中心并登录，在对应应用的「各平台信息」生成 Android 离线 AppKey。将结果粘贴回工具并保存配置。APK 构建会将该应用的 AppKey 写入 `AndroidManifest.xml` 的 `<application>`。输入框留空时使用清单现有值，共用离线工程的应用应分别填写各自的 AppKey。AppID、包名或证书变化后，请在 DCloud 核对对应的 AppKey。 [DCloud AppKey 申请说明](https://nativesupport.dcloud.net.cn/AppDocs/usesdk/appkey)
+6. 在「打包构建」运行构建前检查，然后先试打 Debug APK。
 
 APK 构建会替换离线工程中的应用资源，并修改 Manifest、Gradle 配置和应用图标。同步依赖时，取消勾选的托管依赖会从 `simpleDemo/libs` 移除。APK 和 WGT 构建还会把界面填写的版本号写回 uni-app 项目的 `manifest.json`。首次试用建议使用工程副本。
 
@@ -217,6 +219,7 @@ python -m server
    - 权限（根据勾选）
    - 相机特性
    - 包名
+   - Android 离线 AppKey（dcloud_appkey）
    + build.gradle（版本号/包名）
    + strings.xml（App名称）
 

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { App, Button, Card, Input } from 'antd'
+import { Fragment, useEffect, useState } from 'react'
+import { App, Button, Card, Input, Typography } from 'antd'
 import { ClearOutlined, PictureOutlined, AndroidOutlined } from '@ant-design/icons'
 import { useConfig } from '../store/config'
 import { BrowseInput } from '../components/BrowseInput'
@@ -152,6 +152,37 @@ function InstallPreview() {
   )
 }
 
+function AndroidAppKey() {
+  const { config, setField } = useConfig()
+  if (!config) return null
+  const { app, android } = config
+  const applicationFields = [
+    { label: 'AppID', value: app.appid.trim() },
+    { label: 'Android 包名', value: android.packageName.trim() },
+  ]
+
+  return <Card title="Android 离线 AppKey">
+    <dl className="signing-summary">
+      {applicationFields.map(({ label, value }) => <Fragment key={label}>
+        <dt>{label}</dt>
+        <dd>{value ? <Typography.Text className="mono-input" copyable={{ tooltips: [`复制${label}`, `已复制${label}`] }}>
+          {value}
+        </Typography.Text> : '未填写'}</dd>
+      </Fragment>)}
+    </dl>
+    <p className="field-hint">点「验证签名」可复制证书 SHA-1。沿用工程签名时，请从 Gradle 的 signingReport 获取对应构建类型的 SHA-1。</p>
+    <p className="field-hint">在 DCloud 开发者中心进入「应用管理 → 对应应用 → 各平台信息」，使用当前 AppID、包名和 SHA-1 生成 Android 离线 AppKey。</p>
+    <Button href="https://dev.dcloud.net.cn/" target="_blank" rel="noopener noreferrer">打开 DCloud 开发者中心</Button>
+    <div className="key-actions">
+      <Field label="离线 AppKey" hint="按应用保存，构建 APK 时写入 AndroidManifest.xml。留空时使用离线工程清单已有的值。">
+        <Input name="androidAppKey" className="mono-input" value={android.appKey} autoCapitalize="none"
+          autoComplete="off" spellCheck={false} allowClear placeholder="粘贴从 DCloud 获得的 AppKey"
+          onChange={(event) => setField(['android', 'appKey'], event.target.value)} />
+      </Field>
+    </div>
+  </Card>
+}
+
 export function AppInfoPage({ onManageKeys }: { onManageKeys: () => void }) {
   const { config, setField } = useConfig()
   if (!config) return null
@@ -260,6 +291,7 @@ export function AppInfoPage({ onManageKeys }: { onManageKeys: () => void }) {
         <InstallPreview />
       </Card>
 
+      <AndroidAppKey />
       <AndroidSigning onManageKeys={onManageKeys} />
     </div>
   )

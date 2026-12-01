@@ -27,6 +27,7 @@ export interface AppConfig {
   }
   android: {
     packageName: string
+    appKey: string
     permissions: string[]
   }
   signing: {

@@ -37,6 +37,63 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Content, $utf8NoBom)
 }
 
+function Set-ManifestAppKey {
+    param([string]$Content, [string]$AppKey)
+
+    $androidNs = 'http://schemas.android.com/apk/res/android'
+    $document = New-Object System.Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $settings = New-Object System.Xml.XmlReaderSettings
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $source = New-Object System.IO.StringReader($Content)
+    $reader = [System.Xml.XmlReader]::Create($source, $settings)
+    try {
+        $document.Load($reader)
+    } catch {
+        throw '无法读取 AndroidManifest.xml，请检查 XML 格式。'
+    } finally {
+        $reader.Dispose()
+        $source.Dispose()
+    }
+
+    $application = $document.SelectSingleNode('/manifest/application')
+    if ($null -eq $application) { throw 'AndroidManifest.xml 缺少 application 节点。' }
+    $entries = @($application.SelectNodes('meta-data') | Where-Object {
+        $_.GetAttribute('name', $androidNs) -ceq 'dcloud_appkey'
+    })
+    if (-not $AppKey) {
+        if ($entries.Count -gt 1) { throw '清单中有多条 dcloud_appkey，请在应用信息填写 AppKey。' }
+        if ($entries.Count -eq 0 -or -not $entries[0].GetAttribute('value', $androidNs).Trim()) {
+            throw '缺少 Android 离线 AppKey，请在应用信息申请并回填。'
+        }
+        return $Content
+    }
+
+    if ($AppKey -match '\s') { throw 'Android 离线 AppKey 应为单行且不含空格。' }
+    try { [void][System.Xml.XmlConvert]::VerifyXmlChars($AppKey) }
+    catch { throw 'Android 离线 AppKey 含有无效字符。' }
+
+    if ($entries.Count) {
+        $entry = $entries[0]
+        foreach ($duplicate in ($entries | Select-Object -Skip 1)) {
+            [void]$application.RemoveChild($duplicate)
+        }
+    } else {
+        $entry = $document.CreateElement('meta-data')
+        [void]$entry.SetAttribute('name', $androidNs, 'dcloud_appkey')
+        $trailing = $application.LastChild
+        if ($null -ne $trailing -and $trailing.NodeType -eq [System.Xml.XmlNodeType]::Whitespace) {
+            [void]$application.InsertBefore($document.CreateWhitespace($trailing.Value + '    '), $trailing)
+            [void]$application.InsertBefore($entry, $trailing)
+        } else {
+            [void]$application.AppendChild($entry)
+        }
+    }
+    $entry.RemoveAttribute('resource', $androidNs)
+    [void]$entry.SetAttribute('value', $androidNs, $AppKey)
+    return $document.OuterXml
+}
+
 # 校验文件头是否为真正的 PNG（扩展名可能是 jpg/webp 改的，直接交给 aapt 会编译失败）
 function Test-PngFile {
     param([string]$Path)
@@ -244,6 +301,15 @@ foreach ($m in $mustExist) {
     }
 }
 
+$appKey = ([string]$cfg.android.appKey).Trim()
+try {
+    $originalManifest = Get-Content -LiteralPath $manifestXml -Raw -Encoding UTF8
+    [void](Set-ManifestAppKey -Content $originalManifest -AppKey $appKey)
+} catch {
+    Write-Log "Android 离线 AppKey 检查失败: $_" "ERR"
+    exit 1
+}
+
 # 选了密钥库就必须使用它，配置缺失时在改写工程前停止。
 $keystore = ([string]$cfg.signing.keystorePath).Trim()
 $signingArgs = @()
@@ -389,9 +455,9 @@ Write-Log "资源已同步: $dstWww" "OK"
 Write-Step 2 "sync" "同步前端资源" "ok"
 
 # ---------- 3. 修改 AndroidManifest.xml ----------
-Write-Log "步骤3/5: 更新 AndroidManifest.xml (权限/名称/版本)..." "STEP"
+Write-Log "步骤3/5: 更新 AndroidManifest.xml (权限/AppKey) 和应用信息..." "STEP"
 Write-Step 3 "manifest" "更新 App 配置" "running"
-$manifestContent = Get-Content $manifestXml -Raw -Encoding UTF8
+$manifestContent = Get-Content -LiteralPath $manifestXml -Raw -Encoding UTF8
 
 # 防御：读取失败则中止，绝不覆盖原文件
 if ([string]::IsNullOrEmpty($manifestContent)) {
@@ -510,7 +576,16 @@ if ([string]::IsNullOrEmpty($manifestContent)) {
 # 包名（manifest 中 package 属性）
 $manifestContent = $manifestContent -replace 'package="[^"]*"', "package=`"$($cfg.android.packageName)`""
 
+try {
+    $manifestContent = Set-ManifestAppKey -Content $manifestContent -AppKey $appKey
+} catch {
+    Write-Log "更新 Android 离线 AppKey 失败: $_" "ERR"
+    Write-Step 3 "manifest" "更新 App 配置" "fail"
+    exit 1
+}
 Write-Utf8NoBom $manifestXml $manifestContent
+if ($appKey) { Write-Log '已写入当前应用的 Android 离线 AppKey' 'OK' }
+else { Write-Log '沿用 AndroidManifest.xml 中已有的离线 AppKey' 'INFO' }
 Write-Log "AndroidManifest.xml 已更新 ($($enabledPerms.Count) 个权限)" "OK"
 
 # 3.4 自定义图标：覆盖 res\drawable*\icon.png，原图标先备份

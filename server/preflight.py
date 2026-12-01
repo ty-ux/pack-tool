@@ -7,6 +7,7 @@ from copy import deepcopy
 from . import adb as adb_mod
 from . import config as config_mod
 from . import packages as packages_mod
+from .app_key import check_app_key
 from .local_tools import android_sdk_environment
 from .project_builds import PROJECT_LABELS, prepare_project_build
 from .signing import resolve_signing, signing_error
@@ -289,6 +290,9 @@ def run_preflight(draft: dict | None = None) -> dict:
         "ok" if os.path.isfile(manifest) else "error",
         manifest if os.path.isfile(manifest) else f"找不到 AndroidManifest.xml：{manifest or '离线工程未配置'}",
     )
+    if build.get("platform") == "apk":
+        status, detail = check_app_key(cfg)
+        add("app-key", "Android 工程", "Android 离线 AppKey", status, detail)
 
     strings = os.path.join(simple_demo, "src", "main", "res", "values", "strings.xml") if simple_demo else ""
     add(

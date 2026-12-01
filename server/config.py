@@ -86,6 +86,7 @@ DEFAULT_CONFIG = {
     },
     "android": {
         "packageName": "",
+        "appKey": "",
         "permissions": ["INTERNET", "ACCESS_NETWORK_STATE", "CAMERA", "WRITE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES", "REQUEST_INSTALL_PACKAGES", "VIBRATE", "WAKE_LOCK"],
     },
     "signing": {
@@ -160,6 +161,8 @@ def write_run_config(cfg: dict) -> str:
     from .signing import redact_config, resolve_signing
 
     cfg = redact_config(resolve_signing(cfg))
+    if (cfg.get("build") or {}).get("platform") != "apk":
+        (cfg.get("android") or {}).pop("appKey", None)
     if (cfg.get("signing") or {}).get("keystorePath"):
         cfg["signing"]["storePasswordEnv"] = "PACK_TOOL_SIGNING_STORE_PASSWORD"
         cfg["signing"]["keyPasswordEnv"] = "PACK_TOOL_SIGNING_KEY_PASSWORD"

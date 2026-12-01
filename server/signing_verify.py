@@ -1,5 +1,6 @@
 """Read-only verification of the actual keystore and private-key passwords."""
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,8 +35,11 @@ def verify_signing(cfg: dict) -> dict:
     # Never return or log raw Java output: a third-party provider may echo secrets.
     results = {line for line in process.stdout.decode("utf-8", errors="replace").splitlines()
                if line.startswith("PACKTOOL_SIGNING:")}
-    if process.returncode == 0 and results == {"PACKTOOL_SIGNING:ok"}:
-        return {"ok": True, "message": "验证通过：签名文件、别名、密钥库密码和密钥密码匹配。"}
+    if process.returncode == 0 and len(results) == 1:
+        match = re.fullmatch(r"PACKTOOL_SIGNING:ok:((?:[0-9A-F]{2}:){19}[0-9A-F]{2})", next(iter(results)))
+        if match:
+            return {"ok": True, "message": "验证通过：签名文件、别名、密钥库密码和密钥密码匹配。",
+                    "sha1": match[1]}
     messages = {
         "PACKTOOL_SIGNING:store-password": "无法打开签名文件，请检查密钥库密码和文件格式。",
         "PACKTOOL_SIGNING:key-password": "密钥库密码已通过，但密钥密码不正确，无法解锁私钥。",
