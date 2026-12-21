@@ -5,6 +5,7 @@ const { mkdirSync, writeFileSync } = require('node:fs')
 const path = require('node:path')
 const { createStartupLog, waitForPort } = require('./startup.cjs')
 const { UpdateManager, createElectronFetch } = require('./updater.cjs')
+const { installPermissions } = require('./permissions.cjs')
 
 const smokeTest = process.argv.includes('--smoke-test')
 const updateId = process.argv.find(arg => /^--update-id=[a-f0-9]{32}$/.test(arg))?.slice('--update-id='.length)
@@ -99,7 +100,9 @@ async function openWindow() {
   }
   const webSession = contents.session
   await webSession.setProxy({ mode: 'direct' })
-  webSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+  // Deny every browser permission except clipboard writes from this app's own page
+  // (needed by navigator.clipboard.writeText for the log copy button).
+  installPermissions(webSession, contents, origin)
   webSession.webRequest.onBeforeSendHeaders({ urls: ['http://127.0.0.1/*'] }, (details, callback) => {
     if (details.webContentsId === contents.id && new URL(details.url).origin === origin) {
       details.requestHeaders['X-Pack-Tool-Token'] = token
