@@ -61,7 +61,7 @@ async function build() {
   fs.renameSync(path.join(backend, 'backend.exe'), path.join(backend, 'pack-tool-backend.exe'))
 
   fs.mkdirSync(stage, { recursive: true })
-  for (const file of ['main.cjs', 'startup.cjs', 'updater.cjs', 'preload.cjs', 'apply-update.ps1']) {
+  for (const file of ['main.cjs', 'permissions.cjs', 'startup.cjs', 'updater.cjs', 'preload.cjs', 'apply-update.ps1']) {
     fs.copyFileSync(path.join(__dirname, file), path.join(stage, file))
   }
   fs.copyFileSync(path.join(__dirname, 'assets', 'pack-tool.ico'), path.join(stage, 'pack-tool.ico'))

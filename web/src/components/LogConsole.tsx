@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { App, Button } from 'antd'
 import { CodeOutlined, CopyOutlined, SyncOutlined } from '@ant-design/icons'
 import type { BuildPhase, LogLine } from '../hooks/useBuild'
+import { copyText } from '../utils/clipboard'
 
 interface Props {
   lines: LogLine[]
@@ -46,10 +47,10 @@ export function LogConsole({
     const text = lines.map((l) => l.text).join('\n')
     if (!text) return
     try {
-      await navigator.clipboard.writeText(text)
-      message.success('日志已复制')
+      await copyText(text)
+      message.success({ content: '日志已复制', key: 'log-copy' })
     } catch {
-      message.error('复制失败')
+      message.error({ content: '复制失败', key: 'log-copy' })
     }
   }
 
