@@ -46,7 +46,10 @@ test('release selection rejects malformed versions, prereleases and missing chec
     release({ assets: [] }), release({ assets: [{ ...release().assets[0], digest: '' }] })]) {
     assert.throws(() => releaseInfo(value, '2.6.2'))
   }
-  for (const url of ['http://api.github.com/a', 'https://evil.example/a', 'https://user:pass@api.github.com/a', 'https://api.github.com:8443/a']) assert.equal(trustedURL(url), false)
+  for (const url of ['http://api.github.com/a', 'https://evil.example/a', 'https://user:pass@api.github.com/a', 'https://api.github.com:8443/a',
+    'https://github.com/ty-ux/pack-tool/issues', 'https://github.com/other/repo/releases/latest']) assert.equal(trustedURL(url), false)
+  for (const url of ['https://github.com/ty-ux/pack-tool/releases/latest',
+    'https://github.com/ty-ux/pack-tool/releases/download/v2.8.1/PackTool-win-x64.zip']) assert.equal(trustedURL(url), true)
 })
 
 test('real HTTP check and download validate hash before preparing, leaving old files intact', async t => {
@@ -72,6 +75,68 @@ test('GitHub rate limits and HTML errors give retryable state without changing t
   const state = await f.manager.check()
   assert.equal(state.phase, 'error'); assert.match(state.error, /限流/)
   assert.equal(f.prepared(), 0)
+})
+
+const releasePage = (tag, notes = 'chore: release &amp; notes') => `<html><head>
+<meta property="og:url" content="/ty-ux/pack-tool/releases/tag/${tag}">
+</head><body>
+<div data-pjax="true" data-test-selector="body-content" data-view-component="true" class="markdown-body tmp-my-3"><p>${notes}</p></div>
+</body></html>`
+const assetsPage = (tag, checksum = digest) => `<ul><li class="Box-row">
+  <a href="/ty-ux/pack-tool/releases/download/${tag}/PackTool-win-x64.zip"><span class="text-bold">PackTool-win-x64.zip</span></a>
+  <span class="Truncate-text">${checksum}</span>
+</li><li class="Box-row"><a href="/ty-ux/pack-tool/archive/refs/tags/${tag}.zip">Source code</a></li></ul>`
+
+test('rate-limited API falls back to public GitHub release pages and still verifies the archive', async t => {
+  const calls = []
+  const f = await fixture(t, (req, res) => {
+    calls.push(req.method + ' ' + req.url)
+    if (req.url === '/repos/ty-ux/pack-tool/releases/latest') {
+      res.writeHead(403, { 'Content-Type': 'application/json', 'x-ratelimit-remaining': '0' })
+      return res.end('{"message":"API rate limit exceeded"}')
+    }
+    if (req.url === '/ty-ux/pack-tool/releases/latest') return res.end(releasePage('v2.7.0'))
+    if (req.url === '/ty-ux/pack-tool/releases/expanded_assets/v2.7.0') return res.end(assetsPage('v2.7.0'))
+    if (req.url === '/ty-ux/pack-tool/releases/download/v2.7.0/PackTool-win-x64.zip') {
+      res.setHeader('Content-Length', String(bytes.length))
+      return req.method === 'HEAD' ? res.end() : res.end(bytes)
+    }
+    res.writeHead(404); res.end()
+  })
+  const state = await f.manager.check()
+  assert.equal(state.phase, 'available', state.error)
+  assert.deepEqual(state.release, { version: '2.7.0', notes: 'chore: release & notes', size: bytes.length })
+  const downloaded = await f.manager.download()
+  assert.equal(downloaded.phase, 'ready', downloaded.error)
+  assert.equal(f.prepared(), 1)
+  assert.deepEqual(calls, [
+    'GET /repos/ty-ux/pack-tool/releases/latest',
+    'GET /ty-ux/pack-tool/releases/latest',
+    'GET /ty-ux/pack-tool/releases/expanded_assets/v2.7.0',
+    'HEAD /ty-ux/pack-tool/releases/download/v2.7.0/PackTool-win-x64.zip',
+    'GET /ty-ux/pack-tool/releases/download/v2.7.0/PackTool-win-x64.zip',
+  ])
+})
+
+test('web fallback reports latest releases and rejects assets without a checksum', async t => {
+  const calls = []
+  const f = await fixture(t, (req, res) => {
+    calls.push(req.url)
+    if (req.url === '/repos/ty-ux/pack-tool/releases/latest') { res.writeHead(403); return res.end() }
+    if (req.url === '/ty-ux/pack-tool/releases/latest') return res.end(releasePage('v2.6.2'))
+    res.writeHead(404); res.end()
+  })
+  assert.equal((await f.manager.check()).phase, 'latest')
+  assert.deepEqual(calls, ['/repos/ty-ux/pack-tool/releases/latest', '/ty-ux/pack-tool/releases/latest'])
+
+  const noDigest = await fixture(t, (req, res) => {
+    if (req.url === '/repos/ty-ux/pack-tool/releases/latest') { res.writeHead(403); return res.end() }
+    if (req.url === '/ty-ux/pack-tool/releases/latest') return res.end(releasePage('v2.7.0'))
+    if (req.url === '/ty-ux/pack-tool/releases/expanded_assets/v2.7.0') return res.end(assetsPage('v2.7.0', 'no digest'))
+    res.writeHead(404); res.end()
+  })
+  const state = await noDigest.manager.check()
+  assert.equal(state.phase, 'error'); assert.match(state.error, /限流/)
 })
 
 test('bad checksum and interrupted HTTP body never prepare an installation', async t => {

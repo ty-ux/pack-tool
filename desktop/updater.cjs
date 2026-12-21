@@ -10,6 +10,8 @@ const API = `https://api.github.com/repos/${REPO}/releases/latest`
 const ASSET = 'PackTool-win-x64.zip'
 const MAX_ZIP = 1024 * 1024 * 1024
 
+class RateLimitError extends Error {}
+
 function versionParts(value) {
   const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value)
   if (!match || match.slice(1).some(part => !Number.isSafeInteger(Number(part)))) throw new Error('发布版本号无效')
@@ -40,18 +42,19 @@ function releaseInfo(release, current) {
 function trustedURL(url) {
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:' && !parsed.username && !parsed.password &&
-      !parsed.port && ['api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(parsed.hostname)
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return false
+    if (parsed.hostname === 'github.com') return parsed.pathname.startsWith(`/${REPO}/releases`)
+    return ['api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(parsed.hostname)
   } catch { return false }
 }
 
 // Electron fetch cancels manual redirects. ClientRequest lets us validate each
 // redirect synchronously while keeping Chromium's system proxy support.
 function createElectronFetch(net, session) {
-  return (url, { signal, headers }) => new Promise((resolve, reject) => {
+  return (url, { signal, headers, method = 'GET' }) => new Promise((resolve, reject) => {
     if (!trustedURL(url)) return reject(new Error('更新下载地址不受信任'))
     if (signal?.aborted) return reject(signal.reason)
-    const request = net.request({ url, session, method: 'GET', headers, redirect: 'manual', credentials: 'omit' })
+    const request = net.request({ url, session, method, headers, redirect: 'manual', credentials: 'omit' })
     let response
     let redirects = 0
     const fail = error => { reject(error); response?.destroy(error); request.abort() }
@@ -76,11 +79,11 @@ function createElectronFetch(net, session) {
 }
 
 // Redirects are checked individually; no tokens or cookies are needed for public releases.
-async function githubFetch(url, { signal, binary = false, fetchImpl = fetch } = {}) {
+async function githubFetch(url, { signal, binary = false, method = 'GET', accept, fetchImpl = fetch } = {}) {
   for (let redirects = 0; redirects < 6; redirects++) {
     if (!trustedURL(url)) throw new Error('更新服务器返回了不受信任的下载地址')
-    const response = await fetchImpl(url, { signal, redirect: 'manual', credentials: 'omit',
-      headers: { 'User-Agent': 'PackTool-Updater', Accept: binary ? 'application/octet-stream' : 'application/vnd.github+json' } })
+    const response = await fetchImpl(url, { method, signal, redirect: 'manual', credentials: 'omit',
+      headers: { 'User-Agent': 'PackTool-Updater', Accept: accept || (binary ? 'application/octet-stream' : 'application/vnd.github+json') } })
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location')
       await response.body?.cancel()
@@ -90,12 +93,95 @@ async function githubFetch(url, { signal, binary = false, fetchImpl = fetch } = 
     }
     if (!response.ok) {
       await response.body?.cancel()
-      if (response.status === 403 || response.status === 429) throw new Error('GitHub 暂时限流，请稍后再检查更新')
+      if (response.status === 403 || response.status === 429) throw new RateLimitError('GitHub 暂时限流，请稍后再检查更新')
       throw new Error(`更新请求失败（HTTP ${response.status}）`)
     }
     return response
   }
   throw new Error('更新服务器重定向次数过多')
+}
+
+function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code) => {
+    const lower = code.toLowerCase()
+    if (lower === 'amp') return '&'
+    if (lower === 'lt') return '<'
+    if (lower === 'gt') return '>'
+    if (lower === 'quot') return '"'
+    if (lower === 'apos') return "'"
+    const value = lower.startsWith('#x') ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10)
+    return Number.isSafeInteger(value) && value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : entity
+  })
+}
+
+function htmlNotes(html) {
+  const text = decodeEntities(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|div|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')
+  return decodeEntities(text).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 12000)
+}
+
+function metaContent(html, property) {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    if (!tag.includes(`property="${property}"`)) continue
+    const content = /content="([^"]*)"/i.exec(tag)
+    if (content) return decodeEntities(content[1])
+  }
+  return null
+}
+
+function releaseNotes(html) {
+  const head = /<div\b[^>]*data-test-selector="body-content"[^>]*>/i.exec(html)
+  if (!head) return ''
+  const start = head.index + head[0].length
+  const tags = /<\/?div\b[^>]*>/gi
+  tags.lastIndex = start
+  let depth = 1
+  let match
+  while ((match = tags.exec(html))) {
+    depth += match[0][1] === '/' ? -1 : 1
+    if (depth === 0) return htmlNotes(html.slice(start, match.index))
+  }
+  return ''
+}
+
+function releaseDigest(html, tag) {
+  const href = `/${REPO}/releases/download/${tag}/${ASSET}`
+  for (const row of html.split(/<li\b/i).slice(1).map(part => part.split(/<\/li>/i)[0])) {
+    if (!row.includes(`href="${href}"`)) continue
+    const digest = /sha256:([a-f0-9]{64})/.exec(row)
+    return digest ? digest[1] : null
+  }
+  return null
+}
+
+// Fallback used when api.github.com rate-limits this machine's shared IP.
+// GitHub's HTML release pages are not subject to the API's anonymous quota;
+// a cache-busting query avoids stale CDN copies right after a release.
+async function webReleaseInfo(current, { fetchImpl, signal }) {
+  const nonce = randomBytes(8).toString('hex')
+  const page = await githubFetch(`https://github.com/${REPO}/releases/latest?cb=${nonce}`, { signal, fetchImpl, accept: 'text/html' })
+  const html = await page.text()
+  if (html.length > 2 * 1024 * 1024) throw new Error('更新信息过大')
+  let tag, version
+  try {
+    const prefix = `/${REPO}/releases/tag/`
+    const href = new URL(metaContent(html, 'og:url') || '', 'https://github.com')
+    if (href.protocol !== 'https:' || href.hostname !== 'github.com' || !href.pathname.startsWith(prefix)) throw new Error()
+    tag = decodeURIComponent(href.pathname.slice(prefix.length))
+    version = versionParts(tag).join('.')
+  } catch { throw new Error('未找到正式发布版本') }
+  if (!newer(version, current)) return null
+  const assets = await githubFetch(`https://github.com/${REPO}/releases/expanded_assets/${tag}?cb=${nonce}`,
+    { signal, fetchImpl, accept: 'text/html' })
+  const assetsHTML = await assets.text()
+  if (assetsHTML.length > 1024 * 1024) throw new Error('更新信息过大')
+  const sha256 = releaseDigest(assetsHTML, tag)
+  if (!sha256) throw new Error('该版本缺少可校验的 Windows 更新包，请稍后重试')
+  const url = `https://github.com/${REPO}/releases/download/${tag}/${ASSET}`
+  const head = await githubFetch(url, { signal, fetchImpl, method: 'HEAD', accept: 'application/octet-stream' })
+  const size = Number(head.headers.get('content-length'))
+  await head.body?.cancel()
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_ZIP) throw new Error('该版本缺少可校验的 Windows 更新包，请稍后重试')
+  return { version, size, sha256, url, notes: releaseNotes(html) }
 }
 
 async function hashFile(file) {
@@ -178,17 +264,30 @@ class UpdateManager {
     if (this.state.phase === 'ready') return this.snapshot()
     this.set({ phase: 'checking', error: '', release: undefined, received: 0, total: 0 })
     this.log('update.check current=' + this.version)
+    const signal = AbortSignal.timeout(20_000)
+    let release
     try {
-      const response = await githubFetch(API, { signal: AbortSignal.timeout(20_000), fetchImpl: this.fetchImpl })
+      const response = await githubFetch(API, { signal, fetchImpl: this.fetchImpl })
       const text = await response.text()
       if (text.length > 1024 * 1024) throw new Error('更新信息过大')
-      this.release = releaseInfo(JSON.parse(text), this.version)
-      this.set({ phase: this.release ? 'available' : 'latest', release: this.release ? {
-        version: this.release.version, notes: this.release.notes, size: this.release.size,
-      } : undefined })
-      this.log('update.checked result=' + this.state.phase + (this.release ? ' version=' + this.release.version : ''))
-      return this.snapshot()
-    } catch (error) { return this.fail(error) }
+      release = releaseInfo(JSON.parse(text), this.version)
+    } catch (error) {
+      if (!(error instanceof RateLimitError)) return this.fail(error)
+      // The anonymous API quota is shared by every user behind the same IP.
+      this.log('update.check_api_limited')
+      try {
+        release = await webReleaseInfo(this.version, { fetchImpl: this.fetchImpl, signal })
+      } catch (fallbackError) {
+        this.log('update.check_web_failed ' + (fallbackError.message || fallbackError))
+        return this.fail(error)
+      }
+    }
+    this.release = release
+    this.set({ phase: this.release ? 'available' : 'latest', release: this.release ? {
+      version: this.release.version, notes: this.release.notes, size: this.release.size,
+    } : undefined })
+    this.log('update.checked result=' + this.state.phase + (this.release ? ' version=' + this.release.version : ''))
+    return this.snapshot()
   }
 
   async download() {
