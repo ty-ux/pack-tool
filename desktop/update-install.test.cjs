@@ -6,6 +6,7 @@ const os = require('node:os')
 const { randomBytes, createHash } = require('node:crypto')
 const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
+const { installHelperLaunch } = require('./updater.cjs')
 const exec = promisify(execFile)
 const windows = process.platform === 'win32'
 const python = process.env.PACK_TOOL_PYTHON || 'python'
@@ -79,6 +80,27 @@ test('Windows helper installs through sibling renames, confirms startup and keep
   assert.equal(result.ok, true)
   assert.equal(await fs.readFile(path.join(f.plan.backup, 'my-custom-file.txt'), 'utf8'), 'keep custom program file in backup')
   assert.equal(await fs.readFile(path.join(f.plan.target, 'resources', 'app.asar'), 'utf8'), 'new app')
+  await f.dataIntact()
+})
+
+test('detached install launcher starts the helper hidden and survives spaced/Unicode paths', { skip: !windows }, async t => {
+  const f = await fixture(t)
+  await f.run('Prepare')
+  const launch = installHelperLaunch(helper, f.planFile, f.data)
+  launch.options.env = { ...launch.options.env, PACK_TOOL_UPDATE_TEST_DATA: f.data }
+  const child = spawn(launch.file, launch.args, launch.options)
+  child.unref()
+  for (let tries = 0; tries < 100 && !await fs.stat(f.plan.armed).catch(() => null); tries++) await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(await fs.stat(f.plan.armed), 'detached helper did not start')
+  let result = null
+  for (let tries = 0; tries < 200 && !result; tries++) {
+    result = await fs.readFile(f.plan.result, 'utf8').catch(() => null)
+    if (!result) await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.ok(result, 'detached helper did not finish')
+  assert.equal(JSON.parse(result).ok, true)
+  assert.equal(await fs.readFile(path.join(f.plan.target, 'resources', 'app.asar'), 'utf8'), 'new app')
+  assert.equal(await fs.readFile(path.join(f.plan.backup, 'my-custom-file.txt'), 'utf8'), 'keep custom program file in backup')
   await f.dataIntact()
 })
 
