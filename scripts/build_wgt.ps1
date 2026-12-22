@@ -139,6 +139,9 @@ if ($publishOk) {
 } else {
     Write-Log "WGT 制作失败（退出码: $cliExit），日志: $wgtLog" "ERR"
     Write-Log "请确认 AppID 与项目 manifest.json 一致，且本次构建生成了 $appId.wgt" "WARN"
+    if ($cliOut -match "未检测到已打开的HBuilderX|与主程序的连接已中断") {
+        Write-Log "提示: 请先启动 HBuilderX 并打开项目再打包；若 HBuilderX 已启动，请确认「路径配置」中的 HBuilderX CLI 与正在运行的 HBuilderX 属于同一安装目录（当前 CLI: $hbxCli）" "WARN"
+    }
     Write-Host $cliOut -ForegroundColor Red
     Write-Step 1 "publish" "制作 WGT 包" "fail"
     exit 1
