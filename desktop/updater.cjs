@@ -203,6 +203,22 @@ function runHelper(script, plan, mode) {
   })
 }
 
+// Windows PowerShell exits immediately when spawned with DETACHED_PROCESS, so the
+// helper is started through cmd.exe with an encoded command. Helper paths travel
+// via environment variables to avoid cmd/PowerShell quoting issues.
+function installHelperLaunch(helper, planFile, userData) {
+  const launcher = '& $env:PACKTOOL_UPDATE_HELPER -PlanPath $env:PACKTOOL_UPDATE_PLAN -Mode Install; exit $LASTEXITCODE'
+  const encoded = Buffer.from(launcher, 'utf16le').toString('base64')
+  return {
+    file: 'cmd.exe',
+    args: ['/d', '/s', '/c', `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encoded}`],
+    options: {
+      windowsHide: true, detached: true, stdio: 'ignore', cwd: userData, windowsVerbatimArguments: true,
+      env: { ...process.env, PACKTOOL_UPDATE_HELPER: helper, PACKTOOL_UPDATE_PLAN: planFile },
+    },
+  }
+}
+
 class UpdateManager {
   constructor({ version, userData, installDir, executable, supported, log = () => {},
     fetchImpl = fetch, prepare = runHelper, canInstall = async () => true,
@@ -372,10 +388,8 @@ class UpdateManager {
       this.plan.oldPid = process.pid
       await fsp.writeFile(this.planFile, JSON.stringify(this.plan), 'utf8')
       await fsp.rm(this.plan.armed, { force: true })
-      const child = this.launch('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-File', this.helper, '-PlanPath', this.planFile, '-Mode', 'Install'], {
-        windowsHide: true, detached: true, stdio: 'ignore', cwd: this.userData,
-      })
+      const launch = installHelperLaunch(this.helper, this.planFile, this.userData)
+      const child = this.launch(launch.file, launch.args, launch.options)
       let launchError
       child.once('error', error => { launchError = error })
       // Do not quit until the helper has read and validated its plan.
@@ -402,4 +416,4 @@ class UpdateManager {
   }
 }
 
-module.exports = { UpdateManager, versionParts, newer, releaseInfo, githubFetch, trustedURL, hashFile, createElectronFetch }
+module.exports = { UpdateManager, versionParts, newer, releaseInfo, githubFetch, trustedURL, hashFile, createElectronFetch, installHelperLaunch }
