@@ -2,48 +2,56 @@ import type { ThemeConfig } from 'antd'
 import { theme as algorithms } from 'antd'
 
 export const FONT_SANS =
-  '"Geist", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'
+  '"Geist", "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif'
 export const FONT_MONO =
-  '"Geist Mono", "Cascadia Code", Consolas, "Courier New", monospace'
+  '"Geist Mono", "Cascadia Code", Consolas, "Noto Sans SC Variable", "Courier New", monospace'
 
 /** 与 elayadesign/ai-design-skills 的动效基线一致：减速进入，不用浏览器默认曲线 */
 export const MOTION = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
-/** Opal：低饱和中性表面；与 tokens.css 共用明暗色阶。 */
+/** Opal：带环境光的浅灰画布 + 白色内容面；与 tokens.css 共用明暗色阶。 */
 export const COLORS = {
-  ink: '#17181d',
-  inkRaised: '#23252c',
-  inkHover: '#2b2d35',
+  ink: '#14161b',
+  inkRaised: '#252831',
+  inkHover: '#282b34',
   inkActive: '#0b0c10',
-  onInk: '#f7f8fa',
-  canvas: '#f4f6fa',
-  surface: 'rgba(255, 255, 255, 0.50)',
+  onInk: '#f8f9fb',
+  canvas: '#e9ecf2',
+  surface: '#ffffff',
   surfaceSolid: '#ffffff',
   elevated: 'rgba(255, 255, 255, 0.90)',
-  sider: 'rgba(255, 255, 255, 0.36)',
-  text: '#16171c',
-  textSecondary: '#4d5058',
-  textMuted: '#5c6871',
-  textDim: '#626e77',
-  border: 'rgba(22, 24, 30, 0.10)',
-  borderSoft: 'rgba(22, 24, 30, 0.06)',
-  borderStrong: '#8a8a8a',
-  focus: '#16171c',
-  success: '#0c7a45',
+  sider: 'transparent',
+  text: '#14161b',
+  textSecondary: '#464b55',
+  textMuted: '#5c6470',
+  textDim: '#6a7280',
+  border: 'rgba(20, 22, 28, 0.10)',
+  borderSoft: 'rgba(20, 22, 28, 0.055)',
+  borderStrong: 'rgba(20, 22, 28, 0.14)',
+  focus: '#14161b',
+  success: '#0b7a44',
   warning: '#8a5a00',
-  danger: '#c22a1e',
+  danger: '#c62820',
 }
 
 export function createTheme(dark: boolean): ThemeConfig {
   const colors = dark ? {
-    ink: '#b7c7d1', inkRaised: '#d0dae0', inkHover: '#cbd9e1', inkActive: '#9fb4c1',
-    onInk: '#182126', canvas: '#171d21', surface: '#222a2f', surfaceSolid: '#222a2f',
-    elevated: '#2b343a', sider: '#1b2328', text: '#e2e8ec', textSecondary: '#b1bcc4',
-    textMuted: '#a5b0b9', textDim: '#8f9da7', border: '#3c4952', borderSoft: '#344049',
-    borderStrong: '#667681', focus: '#b7c7d1', success: '#86c5a1', warning: '#d8b879', danger: '#ef9b92',
-  } : { ...COLORS, surface: '#f7f8f9', elevated: '#fafbfc', sider: '#e9edf0', canvas: '#e4e9ed' }
-  const fill = dark ? '#2b353c' : '#edf0f2'
-  const selected = dark ? '#35444e' : '#dde5ea'
+    ink: '#f2f4f8', inkRaised: '#ffffff', inkHover: '#ffffff', inkActive: '#d6dce4',
+    onInk: '#131519', canvas: '#0b0d11', surface: '#171a20', surfaceSolid: '#171a20',
+    elevated: 'rgba(32, 36, 44, 0.88)', sider: 'transparent',
+    text: '#f4f6f9', textSecondary: '#b9c1cd', textMuted: '#98a2b0', textDim: '#828c9b',
+    border: 'rgba(255, 255, 255, 0.10)', borderSoft: 'rgba(255, 255, 255, 0.06)',
+    borderStrong: 'rgba(255, 255, 255, 0.12)', focus: '#f2f4f8',
+    success: '#72d69c', warning: '#e8c475', danger: '#ff9186',
+  } : { ...COLORS }
+  const fill = dark ? '#232831' : '#eef1f5'
+  const fillHover = dark ? '#2b313a' : '#f3f5f8'
+  const rowHover = dark ? '#1e222a' : '#f8f9fb'
+  const optionSelected = dark ? '#2a303a' : '#eef1f5'
+  const optionActive = dark ? '#232831' : '#f4f6fa'
+  const menuHover = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(20, 22, 28, 0.05)'
+  const menuSelected = dark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(20, 22, 28, 0.08)'
+  const fieldHover = dark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(20, 22, 28, 0.24)'
   return {
     algorithm: dark ? algorithms.darkAlgorithm : algorithms.defaultAlgorithm,
     token: {
@@ -84,12 +92,13 @@ export function createTheme(dark: boolean): ThemeConfig {
       borderRadiusSM: 6,
       fontSize: 14,
       fontSizeSM: 12,
+      fontSizeLG: 16,
       fontFamily: FONT_SANS,
       fontFamilyCode: FONT_MONO,
       fontWeightStrong: 600,
-      controlHeight: 36,
-      controlHeightSM: 28,
-      controlHeightLG: 44,
+      controlHeight: 38,
+      controlHeightSM: 30,
+      controlHeightLG: 46,
       controlOutline: colors.border,
       controlOutlineWidth: 3,
       motionEaseInOut: MOTION,
@@ -98,14 +107,15 @@ export function createTheme(dark: boolean): ThemeConfig {
       motionDurationFast: '0.12s',
       motionDurationMid: '0.18s',
       motionDurationSlow: '0.26s',
-      boxShadow: dark ? 'none' : '0 12px 40px rgba(26, 30, 44, 0.10)',
-      boxShadowSecondary: dark ? 'none' : '0 20px 56px rgba(26, 30, 44, 0.16)',
-      boxShadowTertiary: dark ? 'none' : '0 4px 16px rgba(26, 30, 44, 0.08)',
+      boxShadow: dark ? '0 18px 44px rgba(0, 0, 0, 0.52)' : '0 14px 36px -14px rgba(18, 22, 32, 0.24)',
+      boxShadowSecondary: dark ? '0 24px 60px rgba(0, 0, 0, 0.6)' : '0 22px 52px -14px rgba(18, 22, 32, 0.28)',
+      boxShadowTertiary: dark ? '0 4px 16px rgba(0, 0, 0, 0.4)' : '0 4px 16px -6px rgba(18, 22, 32, 0.14)',
       wireframe: false,
     },
     components: {
       Layout: {
-        siderBg: colors.sider,
+        siderBg: 'transparent',
+        lightSiderBg: 'transparent',
         bodyBg: 'transparent',
       },
       Menu: {
@@ -113,18 +123,18 @@ export function createTheme(dark: boolean): ThemeConfig {
         subMenuItemBg: 'transparent',
         itemColor: colors.textSecondary,
         itemHoverColor: colors.text,
-        itemHoverBg: fill,
+        itemHoverBg: menuHover,
         itemSelectedColor: colors.text,
-        itemSelectedBg: selected,
-        itemActiveBg: fill,
+        itemSelectedBg: menuSelected,
+        itemActiveBg: menuHover,
         groupTitleColor: colors.textMuted,
         groupTitleFontSize: 11,
         groupTitleLineHeight: '16px',
         itemBorderRadius: 10,
-        itemMarginInline: 10,
+        itemMarginInline: 12,
         itemMarginBlock: 2,
         itemHeight: 38,
-        iconSize: 15,
+        iconSize: 16,
         iconMarginInlineEnd: 10,
         activeBarBorderWidth: 0,
       },
@@ -133,58 +143,58 @@ export function createTheme(dark: boolean): ThemeConfig {
         contentFontSize: 14,
         contentFontSizeLG: 15,
         contentFontSizeSM: 12,
-        paddingInline: 14,
-        paddingInlineLG: 18,
-        paddingInlineSM: 10,
-        defaultBg: fill,
+        paddingInline: 16,
+        paddingInlineLG: 22,
+        paddingInlineSM: 12,
+        defaultBg: dark ? '#242933' : '#ffffff',
         defaultColor: colors.text,
-        defaultBorderColor: colors.border,
-        defaultHoverBg: fill,
+        defaultBorderColor: dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(20, 22, 28, 0.12)',
+        defaultHoverBg: fillHover,
         defaultHoverColor: colors.text,
-        defaultHoverBorderColor: colors.border,
+        defaultHoverBorderColor: fieldHover,
         defaultActiveBorderColor: colors.text,
         primaryShadow: 'none',
         defaultShadow: 'none',
         dangerShadow: 'none',
-        textHoverBg: fill,
+        textHoverBg: menuHover,
       },
       Card: {
         headerBg: 'transparent',
-        headerFontSize: 15,
-        headerFontSizeSM: 14,
-        bodyPadding: 20,
-        bodyPaddingSM: 16,
-        headerPadding: 20,
-        headerHeight: 56,
-        headerHeightSM: 48,
+        headerFontSize: 16,
+        headerFontSizeSM: 15,
+        bodyPadding: 24,
+        bodyPaddingSM: 20,
+        headerPadding: 24,
+        headerHeight: 60,
+        headerHeightSM: 52,
         extraColor: colors.textSecondary,
       },
       Segmented: {
-        trackBg: fill,
+        trackBg: dark ? 'rgba(118, 118, 128, 0.22)' : 'rgba(118, 118, 128, 0.12)',
         trackPadding: 3,
         itemColor: colors.textSecondary,
         itemHoverColor: colors.text,
-        itemHoverBg: fill,
-        itemSelectedBg: selected,
+        itemHoverBg: menuHover,
+        itemSelectedBg: dark ? '#535964' : '#ffffff',
         itemSelectedColor: colors.text,
-        itemActiveBg: fill,
+        itemActiveBg: menuHover,
       },
       Select: {
-        selectorBg: fill,
-        optionSelectedBg: selected,
+        selectorBg: colors.surface,
+        optionSelectedBg: optionSelected,
         optionSelectedColor: colors.text,
-        optionActiveBg: colors.border,
-        hoverBorderColor: '#5f636b',
+        optionActiveBg: optionActive,
+        hoverBorderColor: fieldHover,
         activeBorderColor: colors.text,
         activeOutlineColor: colors.border,
         clearBg: fill,
       },
       Input: {
-        activeShadow: '0 0 0 3px rgba(22, 24, 30, 0.10)',
-        hoverBorderColor: '#5f636b',
+        activeShadow: dark ? '0 0 0 3px rgba(242, 244, 248, 0.16)' : '0 0 0 3px rgba(20, 22, 28, 0.10)',
+        hoverBorderColor: fieldHover,
         activeBorderColor: colors.text,
-        hoverBg: fill,
-        activeBg: fill,
+        hoverBg: dark ? '#1d2129' : '#fafbfc',
+        activeBg: colors.surface,
         paddingInline: 12,
         paddingBlock: 6,
       },
@@ -192,10 +202,10 @@ export function createTheme(dark: boolean): ThemeConfig {
         headerBg: fill,
         headerColor: colors.textSecondary,
         headerSplitColor: 'transparent',
-        rowHoverBg: fill,
+        rowHoverBg: rowHover,
         borderColor: colors.border,
-        cellPaddingBlock: 11,
-        cellPaddingInline: 14,
+        cellPaddingBlock: 12,
+        cellPaddingInline: 16,
         headerBorderRadius: 12,
         footerBg: 'transparent',
       },
@@ -209,8 +219,8 @@ export function createTheme(dark: boolean): ThemeConfig {
         borderRadius: 8,
       },
       Alert: {
-        defaultPadding: '12px 16px',
-        borderRadiusLG: 12,
+        defaultPadding: '14px 18px',
+        borderRadiusLG: 14,
       },
       Steps: {
         dotSize: 8,
@@ -232,5 +242,4 @@ export function createTheme(dark: boolean): ThemeConfig {
       },
     },
   }
-
 }

@@ -23,7 +23,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, [])
   const setScheme = async (value: ColorScheme) => {
     await api.post('/api/preferences', { colorScheme: value })
-    document.documentElement.dataset.mode = value
+    const root = document.documentElement
+    root.classList.add('theme-transition')
+    window.setTimeout(() => root.classList.remove('theme-transition'), 320)
+    root.dataset.mode = value
     document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', value === 'system' ? 'light dark' : value)
     update(value)
   }

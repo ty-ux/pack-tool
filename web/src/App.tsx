@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { App as AntApp, Button, Drawer, Dropdown, Result, Skeleton } from 'antd'
-import { ReloadOutlined, SaveOutlined, SyncOutlined } from '@ant-design/icons'
+import { BgColorsOutlined, ReloadOutlined, SaveOutlined, SyncOutlined } from '@ant-design/icons'
 import { useConfig } from './store/config'
 import { useBuild } from './hooks/useBuild'
 import { SideNav } from './components/SideNav'
@@ -135,7 +135,7 @@ export function AppRoot() {
             <Dropdown menu={{ selectedKeys: [scheme], items: [
               { key: 'system', label: '跟随系统' }, { key: 'light', label: '明亮模式' }, { key: 'dark', label: '黑暗模式' },
             ], onClick: ({ key }) => { void setScheme(key as ColorScheme).catch((error) => message.error(error instanceof Error ? error.message : '主题保存失败')) } }}>
-              <Button className="appearance-button" aria-label="选择颜色主题">外观</Button>
+              <Button className="appearance-button" aria-label="选择颜色主题" icon={<BgColorsOutlined />}>外观</Button>
             </Dropdown>
             <span className="header-status" role="status" aria-live="polite">
               {serverState === 'running' && <SyncOutlined spin />}
@@ -202,7 +202,7 @@ export function AppRoot() {
             </>}
           </footer>
         </div>
-        <Drawer title="PackTool" placement="left" width={280} open={mobileNav} onClose={() => setMobileNav(false)} styles={{ body: { padding: 0 } }}>
+        <Drawer title="PackTool" placement="left" width={300} open={mobileNav} onClose={() => setMobileNav(false)} styles={{ body: { padding: 0 } }}>
           <SideNav active={tab} onChange={(next) => { setMobileNav(false); void navigate(next) }}
             permCount={config?.android.permissions.length ?? 0} buildPhase={build.phase}
             serverText={serverText} serverState={serverState} />

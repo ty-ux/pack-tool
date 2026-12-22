@@ -159,7 +159,7 @@ export function SideNav({ active, onChange, permCount, buildPhase, serverText, s
   ]
 
   return (
-    <Layout.Sider width={224} theme="light" style={{ position: 'relative' }}>
+    <Layout.Sider width={236} theme="light" style={{ position: 'relative' }}>
       <div className="sider-brand">
         <div className="mark">
           <RocketOutlined style={{ fontSize: 16 }} />
@@ -210,7 +210,7 @@ export function SideNav({ active, onChange, permCount, buildPhase, serverText, s
       </nav>
       <div className="sider-foot" role="status" aria-live="polite">
         <span className={`status-dot ${serverState === 'running' ? 'running' : serverState}`} />
-        <span>127.0.0.1:8765{serverState === 'ok' ? '' : ` · ${serverText}`}</span>
+        <span className="sider-foot-address">127.0.0.1:8765{serverState === 'ok' ? '' : ` · ${serverText}`}</span>
       </div>
 
       <Modal
